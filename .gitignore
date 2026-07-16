@@ -1,0 +1,22 @@
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+.swiftpm/
+build/
+
+# Firebase — real config must never be committed
+GoogleService-Info.plist
+
+# Firebase emulator / rules tests
+firebase/rules-tests/node_modules/
+firebase/*.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# macOS
+.DS_Store
