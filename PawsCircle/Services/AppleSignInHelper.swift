@@ -1,6 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import Foundation
+import Security
 
 /// Nonce handling and credential extraction for Sign in with Apple.
 /// Pure Apple frameworks — no Firebase.

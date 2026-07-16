@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": ["TEAMID.au.com.seomax.PawsCircle"],
+        "components": [
+          {
+            "/": "/join/*",
+            "comment": "Invite links open the join flow in the app"
+          }
+        ]
+      }
+    ]
+  }
+}
