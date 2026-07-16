@@ -1,0 +1,14 @@
+{
+  "name": "paws-circle-rules-tests",
+  "private": true,
+  "type": "module",
+  "description": "Firestore security rules tests for Paws Circle, run against the Firebase emulator.",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project paws-circle-test \"node --test rules-tests/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.0",
+    "firebase": "^11.0.0",
+    "firebase-tools": "^13.35.1"
+  }
+}

@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Paws Circle — Storage rules.
+// All uploads live under the uploader's own path: profile photos at
+// users/{uid}/profile.jpg and dog photos at users/{ownerUid}/dog-photos/{dogId}.jpg,
+// so writes reduce to a uid check. Reads require sign-in (photo URLs are
+// download-token URLs handed out inside the circle).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

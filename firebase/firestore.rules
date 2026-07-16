@@ -1,0 +1,144 @@
+rules_version = '2';
+
+// Paws Circle — Firestore security rules.
+// Access model: a dog is readable only by its circle (non-blocked members);
+// the owner controls the dog, care periods, member statuses and offer
+// confirmations; helpers control their own membership and offers.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // ---- users: private to their owner -----------------------------------
+    match /users/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ---- invites: capability tokens --------------------------------------
+    // Holding the code IS the capability: any signed-in user may `get` a
+    // specific code (it leaks only the dog's name, which the join screen
+    // needs), but nobody can list or query them.
+    match /invites/{code} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      // Created in the same batch as the dog (getAfter sees post-batch state).
+      allow create: if isSignedIn()
+        && request.resource.data.dogId is string
+        && getAfter(/databases/$(database)/documents/dogs/$(request.resource.data.dogId)).data.ownerUid == request.auth.uid;
+      // Deleted by the dog's owner (dog may be deleted in the same batch,
+      // so check the pre-batch state).
+      allow delete: if isSignedIn()
+        && get(/databases/$(database)/documents/dogs/$(resource.data.dogId)).data.ownerUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // ---- own memberships across dogs (collection-group query) ------------
+    // Lets a user find every circle they belong to; the query must filter
+    // on their own uid.
+    match /{path=**}/members/{memberUid} {
+      allow read: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---- dogs and their subcollections ------------------------------------
+    match /dogs/{dogId} {
+
+      function memberDoc() {
+        return get(/databases/$(database)/documents/dogs/$(dogId)/members/$(request.auth.uid));
+      }
+
+      function isMember() {
+        return isSignedIn()
+          && exists(/databases/$(database)/documents/dogs/$(dogId)/members/$(request.auth.uid))
+          && memberDoc().data.status != "blocked";
+      }
+
+      function isOwner() {
+        return isSignedIn()
+          && get(/databases/$(database)/documents/dogs/$(dogId)).data.ownerUid == request.auth.uid;
+      }
+
+      allow read: if isMember();
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isOwner();
+
+      // ---- members --------------------------------------------------------
+      match /members/{memberUid} {
+        // Fellow (non-blocked) members see the circle; a user can always read
+        // their own membership doc (e.g. to learn they joined already).
+        allow get, list: if isMember() || (isSignedIn() && request.auth.uid == memberUid);
+
+        // Two legal creates, both only for one's own uid with a matching
+        // embedded uid field:
+        //  1. the owner's own doc, in the dog-creation batch;
+        //  2. a helper joining as pending with a valid invite code.
+        allow create: if isSignedIn()
+          && request.auth.uid == memberUid
+          && request.resource.data.uid == request.auth.uid
+          && (
+            (
+              request.resource.data.role == "owner"
+              && getAfter(/databases/$(database)/documents/dogs/$(dogId)).data.ownerUid == request.auth.uid
+            ) || (
+              request.resource.data.role == "helper"
+              && request.resource.data.status == "pending"
+              && request.resource.data.inviteCode is string
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.dogId == dogId
+            )
+          );
+
+        // The owner manages statuses (approve/block). Members may update
+        // their own doc but never their role or status.
+        allow update: if isOwner()
+          || (
+            isSignedIn()
+            && request.auth.uid == memberUid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.uid == resource.data.uid
+          );
+
+        // Leaving (or account cleanup) and owner removal.
+        allow delete: if isOwner() || (isSignedIn() && request.auth.uid == memberUid);
+      }
+
+      // ---- care periods: owner writes, circle reads -----------------------
+      match /carePeriods/{periodId} {
+        allow read: if isMember();
+        allow create, update, delete: if isOwner();
+      }
+
+      // ---- offers ----------------------------------------------------------
+      match /offers/{offerId} {
+        allow read: if isMember();
+
+        // A member may offer their own dates; offers always start as "offered".
+        allow create: if isMember()
+          && request.resource.data.helperUid == request.auth.uid
+          && request.resource.data.status == "offered";
+
+        // The owner confirms/declines. A helper may edit their own offer
+        // while it's still unconfirmed (dates tweak), never its outcome.
+        allow update: if isOwner()
+          || (
+            isMember()
+            && request.auth.uid == resource.data.helperUid
+            && request.resource.data.helperUid == resource.data.helperUid
+            && resource.data.status == "offered"
+            && request.resource.data.status == "offered"
+          );
+
+        // Withdrawal by the helper, or owner housekeeping.
+        allow delete: if isOwner() || (isSignedIn() && request.auth.uid == resource.data.helperUid);
+      }
+    }
+
+    // ---- reports: write-only from clients ---------------------------------
+    match /reports/{reportId} {
+      allow create: if isSignedIn()
+        && request.resource.data.reporterUid == request.auth.uid;
+      allow read, update, delete: if false;
+    }
+  }
+}

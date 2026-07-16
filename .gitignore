@@ -11,7 +11,8 @@ build/
 GoogleService-Info.plist
 
 # Firebase emulator / rules tests
-firebase/rules-tests/node_modules/
+firebase/node_modules/
+firebase/package-lock.json
 firebase/*.log
 firebase-debug.log
 firestore-debug.log
