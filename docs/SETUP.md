@@ -56,6 +56,8 @@ The invite links look like `https://pawscircle.seomax.com.au/join/{CODE}`.
      **no redirect**. Replace `TEAMID` in the file with the real Team ID.
    - `index.html` is the not-installed fallback; replace the TestFlight
      placeholder link once the build is up.
+   - `privacy/index.html` is the privacy policy the app links to
+     (`https://pawscircle.seomax.com.au/privacy`).
 2. If you use a different domain, change **all three** places:
    - `PawsCircle.entitlements` → `applinks:{your-domain}`
    - `PawsCircle/App/AppConfig.swift` → `universalLinkHost`

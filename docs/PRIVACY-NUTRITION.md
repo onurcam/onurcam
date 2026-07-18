@@ -27,5 +27,5 @@ advertising data): **Not collected**.
   (write-only `reports` collection), owner-level block (revokes access via
   security rules), and per-user hide.
 - **EULA**: Apple standard EULA (linked in-app).
-- **Privacy policy URL**: placeholder `https://pawscircle.seomax.com.au/privacy`
-  — replace with the hosted policy before public release.
+- **Privacy policy URL**: `https://pawscircle.seomax.com.au/privacy` — the
+  page content lives at `web/privacy/index.html`; host `web/` and the link is live.
